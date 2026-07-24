@@ -1,0 +1,93 @@
+--- mito_filter.sh
++++ mito_filter.sh
+@@ -1,5 +1,8 @@
+ #!/bin/bash
+ 
++set -euo pipefail
++export LC_ALL=C
++
+ # This script filters out likely mitochondrial scaffolds from
+ # genome a assembly. It looks for blast hits to a mitocondrial
+ # blast database with better than 75% nucleotide homology. If
+@@ -19,7 +22,7 @@
+ # 4. You must specify the path and database name by opening 
+ # this file in a text editor and editing the line below:
+ 
+-MITO_DB=/<path to mitochondrial DB>/Mito_DB/MITO_DB
++MITO_DB="${OCCULTERCUT_MITO_DB:-/opt/occultercut/share/mito-db/MITO_DB}"
+ 
+ # OUTPUTS: 
+ # genome.fasta - your genome, with mitochondrial scaffolds removed
+@@ -34,52 +37,52 @@
+ # If you have files with these names in your working directory, 
+ # they will be overwritten. 
+ 
+-GFF=$2
+-FASTA=$1
++GFF="$2"
++FASTA="$1"
+ 
+ # Blast to all scaffold against the mitochondrial genome database
+-blastn -db $MITO_DB -query $FASTA -evalue 1e-10 -outfmt '6 qseqid sseqid pident qlen qstart qend' > temp
++blastn -db "$MITO_DB" -query "$FASTA" -evalue 1e-10 -outfmt '6 qseqid sseqid pident qlen qstart qend' > temp
+ 
+ # Output hits with 75% or better homology to a bed file
+-awk '($3 > 75){print $1"\t"$5"\t"$6}' temp > hits.bed
++awk '($3 > 75){start=$5; end=$6; if(start>end){hold=start; start=end; end=hold}; print $1"\t"start-1"\t"end}' temp > hits.bed
+ 
+ # Make a bed file of the scaffolds
+-awk '($3 > 75){print $1"\t1\t"$4}' temp | sort | uniq > scaffs.bed
++awk '($3 > 75){print $1"\t0\t"$4}' temp | sort -u > scaffs.bed
+ 
+ # Use bedtools to find the hit coverage on each scaffold
+ # Scaffolds with more 50% or more coverage by hits to mitochondrial DNA are 
+ # deemed to be mitochondrial
+-bedtools coverage -a scaffs.bed -b hits.bed | awk '($7 >= .5){print $1}' > mito_list
++bedtools coverage -a scaffs.bed -b hits.bed | awk '($7 >= .5){print $1}' | sort -u > mito_list
+ 
+-rm hits.bed scaffs.bed
++rm -f hits.bed scaffs.bed
+ 
+ # Make a list of genomic scaffolds
+-cp $GFF annotation_noMito.gff3
+-grep ">" $FASTA | cut -f1 -d' ' | sed 's/>//g' | sort | uniq > temp
+-comm temp mito_list | cut -f1 | sort | uniq > genome_list
+-rm temp
++cp "$GFF" annotation_noMito.gff3
++grep "^>" "$FASTA" | cut -f1 -d' ' | sed 's/>//g' | sort -u > temp
++comm -23 temp mito_list > genome_list
++rm -f temp
+ 
+ #Make a file containing the mitochondrial scaffolds
+-while read line
++while IFS= read -r line
+ do
+- awk -v name=$line '{split($0,a," "); if(a[1] == ">"name){on="yes"};
++ awk -v name="$line" '{split($0,a," "); if(a[1] == ">"name){on="yes"};
+                      if (substr($0,0,1) == ">" && a[1] != ">"name){on="no"};
+-                     if(on == "yes"){print}}' $FASTA 
++                     if(on == "yes"){print}}' "$FASTA"
+ done < mito_list > mito.fasta
+ 
+ #Make a file containing the genomic scaffolds
+-while read line
++while IFS= read -r line
+ do
+- awk -v name=$line '{split($0,a," "); if(a[1] == ">"name){on="yes"};
++ awk -v name="$line" '{split($0,a," "); if(a[1] == ">"name){on="yes"};
+                      if (substr($0,0,1) == ">" && a[1] != ">"name){on="no"};
+-                     if(on == "yes"){print}}' $FASTA
++                     if(on == "yes"){print}}' "$FASTA"
+ done < genome_list > genome.fasta 
+ 
+ #Make a gff3 with entries corresponding to mitochondrial scaffolds removed
+-while read line
++while IFS= read -r line
+ do
+-    grep -v $"${line}\t" annotation_noMito.gff3 > temp2
++    awk -F '\t' -v scaffold="$line" '$1 != scaffold' annotation_noMito.gff3 > temp2
+     mv temp2 annotation_noMito.gff3
+ done < mito_list
+ 
+-rm mito_list genome_list 
++rm -f mito_list genome_list

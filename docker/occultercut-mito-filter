@@ -1,0 +1,67 @@
+#!/bin/sh
+set -eu
+
+default_db=/opt/occultercut/share/mito-db/MITO_DB
+
+usage() {
+    cat <<'EOF'
+Usage:
+  occultercut-mito-filter [--db PREFIX] GENOME_FASTA ANNOTATION_GFF3
+
+Identify scaffolds with more than 75% nucleotide identity to a mitochondrial
+BLAST database and at least 50% aggregate query coverage.
+
+Options:
+  --db PREFIX  BLAST nucleotide database prefix
+               default: /opt/occultercut/share/mito-db/MITO_DB
+  -h, --help   Show this help
+
+The OCCULTERCUT_MITO_DB environment variable provides the same override as
+--db. Output is written to fixed names in the current directory:
+genome.fasta, mito.fasta, and annotation_noMito.gff3. Existing files with
+those names are overwritten.
+EOF
+}
+
+db=${OCCULTERCUT_MITO_DB:-$default_db}
+
+case "${1:-}" in
+    -h|--help)
+        usage
+        exit 0
+        ;;
+esac
+
+if [ "${1:-}" = "--db" ]; then
+    if [ "$#" -lt 2 ]; then
+        printf '%s\n' "occultercut-mito-filter: --db requires a database prefix" >&2
+        exit 2
+    fi
+    db=$2
+    shift 2
+fi
+
+if [ "$#" -ne 2 ]; then
+    usage >&2
+    exit 2
+fi
+
+if [ ! -r "$1" ]; then
+    printf 'occultercut-mito-filter: cannot read FASTA: %s\n' "$1" >&2
+    exit 2
+fi
+
+if [ ! -r "$2" ]; then
+    printf 'occultercut-mito-filter: cannot read GFF3: %s\n' "$2" >&2
+    exit 2
+fi
+
+if [ ! -r "${db}.nin" ] && [ ! -r "${db}.ndb" ]; then
+    printf 'occultercut-mito-filter: cannot find BLAST database prefix: %s\n' "$db" >&2
+    exit 2
+fi
+
+OCCULTERCUT_MITO_DB=$db
+export OCCULTERCUT_MITO_DB
+
+exec /opt/occultercut/libexec/mito_filter.sh "$1" "$2"
