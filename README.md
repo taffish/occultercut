@@ -1,60 +1,44 @@
-# occultercut
+# OcculterCut
 
-`occultercut` packages OcculterCut for TAFFISH.
+OcculterCut divides genome assemblies into regions by GC content and identifies AT-rich segments.
 
-Package identity:
+> If you use TAFFISH in your research, please [cite the TAFFISH paper](https://doi.org/10.1093/bioinformatics/btag825).
 
-- name: `occultercut`
-- command: `taf-occultercut`
-- kind: `tool`
-- version: `1.1-r1`
-- license: Apache-2.0
-- upstream: https://sourceforge.net/projects/occultercut/
+**TAFFISH Tool** · `occultercut` · `1.1-r1` · [Upstream](https://sourceforge.net/projects/occultercut/) · [TAFFISH Hub](https://taffish.github.io/en/apps/occultercut/1.1-r1/)
 
-## What This App Packages
+**[Installation](#installation) · [Data and Databases](#data-and-databases) · [Quick Start](#quick-start) · [Usage](#usage) · [Inputs and Outputs](#inputs-and-outputs) · [Technical Details](#technical-details) · [Citation](#license-and-citation)**
 
-OcculterCut segments a genome by GC composition and can classify the resulting
-segments into user-defined or automatically inferred region types. It was
-designed for investigating AT-rich compartments in fungal genomes and can
-relate supplied gene annotations to those compartments.
+## Installation
 
-The image builds the official SourceForge 1.1 source archive. Upstream's
-`README.txt` still says 1.0, but the archive name, source header, and runtime
-help all identify the program as 1.1.
+New to TAFFISH? [Install TAFFISH](https://github.com/taffish/taffish-docs/blob/main/en/quick-start.en.md#install-taffish) and prepare a supported container backend first.
 
-## Scope
+Container platforms: `linux/amd64`, `linux/arm64`.
 
-This app supports:
+```sh
+taf update
+taf install occultercut 1.1-r1
+```
 
-- genome segmentation and GC-composition summaries
-- automatic or user-defined region classification
-- optional GFF3 gene-context and distance reporting
-- the upstream mitochondrial-scaffold filtering workflow
-- custom mitochondrial BLAST databases and gnuplot rendering
+## Data and Databases
 
-This app does not:
+### Resources, Databases, and Platform
 
-- validate biological suitability or repair malformed FASTA/GFF3 input
-- download a current mitochondrial database during a run
-- turn AT-rich compartments into evidence of a particular evolutionary cause
+The main analysis is CPU-only and does not need network access. Memory and
+runtime increase with assembly size and segmentation complexity.
 
-## Container Contents
+The image supports native `linux/amd64` and `linux/arm64`. Both architectures
+compile OcculterCut from the same checksum-pinned source and use Debian's
+native BLAST, bedtools, and gnuplot packages.
 
-- `OcculterCut`: the upstream 1.1 C++ program and default command
-- `occultercut-mito-filter`: a stable launcher for the upstream helper
-- `mito_filter.sh`: an alias for the same launcher
-- `blastn` and `makeblastdb`: mitochondrial search and custom database creation
-- `bedtools`: aggregate scaffold coverage calculation
-- `gnuplot`: optional rendering of `compositionGC.txt` or `plot.plt`
-- `/opt/occultercut/share/mito-db/MITO_DB`: bundled historical fungal
-  mitochondrial database
-- `/opt/occultercut/share/doc/occultercut/instructions.pdf`: upstream manual
+## Quick Start
 
-The upstream helper is patched only for container usability and correctness:
-the database path is configurable, paths are quoted, reverse BLAST coordinates
-are normalized, inputs to `comm` are sorted, and GFF3 filtering matches the
-literal first column. The original source archive and applied patch are
-preserved under `/opt/occultercut/share/source/`.
+Copy `genome.fa` and `genes.gff3` with matching scaffold IDs into a fresh directory because fixed output names can be overwritten.
+
+```sh
+taf-occultercut-v1.1-r1 OcculterCut -f genome.fa -a genes.gff3 -i 40
+```
+
+Read the summary in `myGenome.txt` and inspect the segments in `regions.gff3`.
 
 ## Usage
 
@@ -84,7 +68,7 @@ Omit `-i` to let OcculterCut attempt its two-Cauchy-distribution fit:
 taf-occultercut -- -f genome.fa -a genes.gff3
 ```
 
-## Command Mode
+### Command Mode
 
 Automatic command mode exposes the packaged helpers and dependencies. Use
 `taf-occultercut COMMAND ...` for commands whose name is not option-leading.
@@ -94,45 +78,7 @@ to the default `OcculterCut` command.
 OcculterCut does not implement a dedicated `--version` option. Runtime identity
 is reported on the first line of `OcculterCut -h`.
 
-## Inputs
-
-| Input | Meaning | Notes |
-| --- | --- | --- |
-| FASTA | Genome assembly | Header ID is text after `>` through the first space |
-| GFF3 | Optional gene annotation | Coding exons must use type `CDS` |
-| `-i` values | Optional GC boundaries | Comma-separated percentages such as `40` or `30,50,70` |
-
-FASTA scaffold IDs must exactly match GFF3 column 1. CDS records belonging to
-one gene or transcript must share a `Parent` ID. Upstream does not validate
-these contracts before analysis; malformed input can fail or yield misleading
-output.
-
-## Output Notes
-
-OcculterCut writes fixed filenames in the current working directory and can
-overwrite existing files. Run it in a fresh dedicated output directory.
-
-Every analysis writes:
-
-- `compositionGC.txt`: fraction of the genome by one-percent GC intervals
-- `regions.gff3`: compositionally segmented regions
-- `myGenome.txt`: assembly and grouping summary
-
-When grouping succeeds or `-i` is supplied, it also writes
-`groupedRegions.gff3`, `groupedGenes.gff3`, `distances.txt`, and
-`nuc_frequencies.R*`. `groupedGenes.gff3` and meaningful gene-distance output
-require `-a`.
-
-Automatic fitting can additionally write `plot.plt`. Render the composition
-table or fit with the packaged gnuplot:
-
-```sh
-taf-occultercut gnuplot -e \
-  "set terminal pngcairo; set output 'compositionGC.png'; plot 'compositionGC.txt' with boxes"
-taf-occultercut gnuplot plot.plt
-```
-
-## Mitochondrial Filtering
+### Mitochondrial Filtering
 
 Mitochondrial scaffolds often have lower GC content and can be mistaken for
 AT-rich nuclear compartments. The bundled helper reproduces the upstream
@@ -166,16 +112,130 @@ environment variable is `OCCULTERCUT_MITO_DB`. A project-local database can
 live under the current mounted directory; a shared database can be mounted
 with backend run arguments and passed through the same `--db` interface.
 
-## Resources, Databases, and Platform
+### TAFFISH help
 
-The main analysis is CPU-only and does not need network access. Memory and
-runtime increase with assembly size and segmentation complexity.
+```sh
+taf-occultercut-v1.1-r1 --help
+```
 
-The image supports native `linux/amd64` and `linux/arm64`. Both architectures
-compile OcculterCut from the same checksum-pinned source and use Debian's
-native BLAST, bedtools, and gnuplot packages.
+See [this release on TAFFISH Hub](https://taffish.github.io/en/apps/occultercut/1.1-r1/) for the original help and, where available, structured guides, parameters and command previews.
 
-## Boundaries
+## Inputs and Outputs
+
+### Inputs
+
+| Input | Meaning | Notes |
+| --- | --- | --- |
+| FASTA | Genome assembly | Header ID is text after `>` through the first space |
+| GFF3 | Optional gene annotation | Coding exons must use type `CDS` |
+| `-i` values | Optional GC boundaries | Comma-separated percentages such as `40` or `30,50,70` |
+
+FASTA scaffold IDs must exactly match GFF3 column 1. CDS records belonging to
+one gene or transcript must share a `Parent` ID. Upstream does not validate
+these contracts before analysis; malformed input can fail or yield misleading
+output.
+
+### Output Notes
+
+OcculterCut writes fixed filenames in the current working directory and can
+overwrite existing files. Run it in a fresh dedicated output directory.
+
+Every analysis writes:
+
+- `compositionGC.txt`: fraction of the genome by one-percent GC intervals
+- `regions.gff3`: compositionally segmented regions
+- `myGenome.txt`: assembly and grouping summary
+
+When grouping succeeds or `-i` is supplied, it also writes
+`groupedRegions.gff3`, `groupedGenes.gff3`, `distances.txt`, and
+`nuc_frequencies.R*`. `groupedGenes.gff3` and meaningful gene-distance output
+require `-a`.
+
+Automatic fitting can additionally write `plot.plt`. Render the composition
+table or fit with the packaged gnuplot:
+
+```sh
+taf-occultercut gnuplot -e \
+  "set terminal pngcairo; set output 'compositionGC.png'; plot 'compositionGC.txt' with boxes"
+taf-occultercut gnuplot plot.plt
+```
+
+## Technical Details
+
+Release: [v1.1-r1](https://github.com/taffish/occultercut/tree/v1.1-r1) · [Package manifest](https://github.com/taffish/occultercut/blob/28bc0ec99e172288c9129c5de82493d4029230a5/taffish.toml) · Image: `ghcr.io/taffish/occultercut:1.1-r1`
+
+<details>
+<summary>Package overview</summary>
+
+`occultercut` packages OcculterCut for TAFFISH.
+
+Package identity:
+
+- name: `occultercut`
+- command: `taf-occultercut`
+- kind: `tool`
+- version: `1.1-r1`
+- license: Apache-2.0
+- upstream: https://sourceforge.net/projects/occultercut/
+
+</details>
+
+<details>
+<summary>What This App Packages</summary>
+
+OcculterCut segments a genome by GC composition and can classify the resulting
+segments into user-defined or automatically inferred region types. It was
+designed for investigating AT-rich compartments in fungal genomes and can
+relate supplied gene annotations to those compartments.
+
+The image builds the official SourceForge 1.1 source archive. Upstream's
+`README.txt` still says 1.0, but the archive name, source header, and runtime
+help all identify the program as 1.1.
+
+</details>
+
+<details>
+<summary>Scope</summary>
+
+This app supports:
+
+- genome segmentation and GC-composition summaries
+- automatic or user-defined region classification
+- optional GFF3 gene-context and distance reporting
+- the upstream mitochondrial-scaffold filtering workflow
+- custom mitochondrial BLAST databases and gnuplot rendering
+
+This app does not:
+
+- validate biological suitability or repair malformed FASTA/GFF3 input
+- download a current mitochondrial database during a run
+- turn AT-rich compartments into evidence of a particular evolutionary cause
+
+</details>
+
+<details>
+<summary>Container Contents</summary>
+
+- `OcculterCut`: the upstream 1.1 C++ program and default command
+- `occultercut-mito-filter`: a stable launcher for the upstream helper
+- `mito_filter.sh`: an alias for the same launcher
+- `blastn` and `makeblastdb`: mitochondrial search and custom database creation
+- `bedtools`: aggregate scaffold coverage calculation
+- `gnuplot`: optional rendering of `compositionGC.txt` or `plot.plt`
+- `/opt/occultercut/share/mito-db/MITO_DB`: bundled historical fungal
+  mitochondrial database
+- `/opt/occultercut/share/doc/occultercut/instructions.pdf`: upstream manual
+
+The upstream helper is patched only for container usability and correctness:
+the database path is configurable, paths are quoted, reverse BLAST coordinates
+are normalized, inputs to `comm` are sorted, and GFF3 filtering matches the
+literal first column. The original source archive and applied patch are
+preserved under `/opt/occultercut/share/source/`.
+
+</details>
+
+<details>
+<summary>Boundaries</summary>
 
 The smoke fixture verifies software plumbing and deterministic user-defined
 grouping; it does not validate automatic model selection across real fungal
@@ -185,6 +245,22 @@ repeat annotation, mitochondrial contamination, and the biological question.
 The packaged mitochondrial database is an upstream convenience snapshot, not
 a current reference resource. Rebuild it for analyses where database recency
 matters.
+
+</details>
+
+<details>
+<summary>Testing</summary>
+
+The smoke test covers:
+
+- checksum, installed manual/source, version-bearing help, and dynamic linkage
+- a real two-scaffold FASTA/GFF3 segmentation and region-grouping run
+- a real BLAST/bedtools mitochondrial-filter run against the bundled database
+- availability of the custom-database and gnuplot command paths
+
+It does not replace full scientific validation on production datasets.
+
+</details>
 
 ## Troubleshooting
 
@@ -197,18 +273,11 @@ matters.
 - If mitochondrial filtering rejects a custom database, pass the database
   prefix produced by `makeblastdb`, not its FASTA file or containing folder.
 
-## Testing
-
-The smoke test covers:
-
-- checksum, installed manual/source, version-bearing help, and dynamic linkage
-- a real two-scaffold FASTA/GFF3 segmentation and region-grouping run
-- a real BLAST/bedtools mitochondrial-filter run against the bundled database
-- availability of the custom-database and gnuplot command paths
-
-It does not replace full scientific validation on production datasets.
-
 ## License and Citation
+
+TAFFISH packaging: `Apache-2.0`.
+
+Upstream license information: GPL-3.0-or-later.
 
 TAFFISH app packaging: Apache-2.0.
 
@@ -220,3 +289,7 @@ Please cite:
 Testa AC, Oliver RP, Hane JK. OcculterCut: A Comprehensive Survey of AT-Rich
 Regions in Fungal Genomes. Genome Biology and Evolution. 2016;8(6):2044-2064.
 https://doi.org/10.1093/gbe/evw121
+
+### Citing TAFFISH
+
+Han K et al. [TAFFISH: shell-native command-level reproducibility for bioinformatics](https://doi.org/10.1093/bioinformatics/btag825). *Bioinformatics*. 2026;42(12):btag825.
