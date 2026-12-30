@@ -8,6 +8,10 @@ OcculterCut divides genome assemblies into regions by GC content and identifies 
 
 **[Installation](#installation) · [Data and Databases](#data-and-databases) · [Quick Start](#quick-start) · [Usage](#usage) · [Inputs and Outputs](#inputs-and-outputs) · [Technical Details](#technical-details) · [Citation](#license-and-citation)**
 
+## What's Included
+
+OcculterCut 1.1 defaults to `OcculterCut` for GC segmentation and AT-rich region reports. Select `occultercut-mito-filter` or its alias `mito_filter.sh` for mitochondrial scaffold filtering. The bundled fungal mitochondrial database is a historical snapshot. The helper overwrites fixed filenames, so use a new directory.
+
 ## Installation
 
 New to TAFFISH? [Install TAFFISH](https://github.com/taffish/taffish-docs/blob/main/en/quick-start.en.md#install-taffish) and prepare a supported container backend first.
